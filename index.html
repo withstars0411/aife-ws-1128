@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2026. 11. 28. · AI·융합교육 교사연구회 역량강화 워크숍</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
+  <!-- Firebase SDK (v10 Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <style>
+    body { font-family: 'Pretendard', 'Noto Sans KR', sans-serif; background-color: #f8fafc; word-break: keep-all; }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
+      70% { box-shadow: 0 0 0 12px rgba(37, 99, 235, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+    }
+    .sync-flash { animation: pulseRing 1.1s ease-out 2; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="text-slate-800 pb-16">
+
+  <!-- 상단 고정 헤더 -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="min-w-0">
+        <h1 class="text-[15px] sm:text-lg font-bold text-slate-900 leading-snug">2026. 11. 28. · AI·융합교육 교사연구회 역량강화 워크숍</h1>
+        <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+          <span class="inline-flex items-center gap-1.5">
+            <span id="connDot" class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="syncStatusText">연결 중...</span>
+          </span>
+          <span class="text-slate-300">|</span>
+          <span class="inline-flex items-center gap-1">
+            🏫 <strong id="roomLabel" class="text-slate-700">반 미선택</strong>
+            <button id="btnChangeRoom" onclick="openRoomModal(true)" class="ml-0.5 px-1.5 py-0.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-600">반 바꾸기</button>
+          </span>
+          <span class="text-slate-300">|</span>
+          <span>👥 우리 반 접속 <strong id="onlineCount" class="text-slate-700">0</strong>명</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <button id="btnSoundToggle" onclick="toggleSound()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-slate-50 hover:bg-slate-100 transition">🔊 알림음 ON</button>
+        <button id="btnRaiseHand" onclick="handleHandButtonClick()" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-amber-100 text-amber-800 hover:bg-amber-200 border border-amber-300 transition flex items-center gap-1">✋ <span>손들기</span></button>
+        <button id="btnInstructorAuth" onclick="openInstructorModal()" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-800 text-white hover:bg-slate-700 transition">👩‍🏫 강사 로그인</button>
+      </div>
+    </div>
+
+    <!-- 모드 전환 바 -->
+    <div class="bg-slate-50 border-t border-slate-100">
+      <div class="max-w-5xl mx-auto px-4 py-2 flex items-center justify-between gap-2">
+        <div class="inline-flex rounded-xl bg-slate-200/80 p-1">
+          <button id="modeFollowBtn" onclick="setViewMode('follow')" class="px-3 py-1 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-blue-700 shadow-sm">📡 강사님 따라가기</button>
+          <button id="modeFreeBtn" onclick="setViewMode('free')" class="px-3 py-1 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900">🧭 자율탐색 모드</button>
+        </div>
+        <div id="modeHint" class="text-xs text-slate-500 hidden sm:block">우리 반 강사님이 선택한 링크가 상단에 실시간으로 강조됩니다.</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 pt-5 space-y-5">
+
+    <!-- 1. 실시간 타이머 -->
+    <section id="timerSection" class="hidden rounded-2xl bg-white border border-slate-200 shadow-sm p-4 transition-all">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="text-2xl">⏱️</span>
+          <div>
+            <div class="text-xs font-semibold text-slate-500 tracking-wide" id="timerLabel">실습 타이머</div>
+            <div id="timerDisplay" class="text-3xl sm:text-4xl font-extrabold tabular-nums text-slate-900 tracking-tight">05:00</div>
+          </div>
+        </div>
+
+        <!-- 강사 전용 타이머 컨트롤 -->
+        <div id="instructorTimerControls" class="hidden flex flex-wrap items-center gap-1.5">
+          <button onclick="startPresetTimer(60)" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200">1분</button>
+          <button onclick="startPresetTimer(180)" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200">3분</button>
+          <button onclick="startPresetTimer(300)" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200">5분</button>
+          <button onclick="startPresetTimer(600)" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200">10분</button>
+          <div class="flex items-center border border-slate-300 rounded-lg overflow-hidden bg-white">
+            <input id="customTimerMin" type="number" min="1" max="120" value="7" class="w-12 px-1.5 py-1 text-xs text-center focus:outline-none" />
+            <button onclick="startCustomTimer()" class="px-2 py-1 text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700">분 시작</button>
+          </div>
+          <button onclick="adjustTimer(-60)" class="px-2 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200">-1분</button>
+          <button onclick="adjustTimer(60)" class="px-2 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200">+1분</button>
+          <button id="btnTimerPauseResume" onclick="toggleTimerPause()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-amber-500 text-white hover:bg-amber-600">일시정지</button>
+          <button onclick="resetTimer()" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-rose-100 text-rose-700 hover:bg-rose-200">초기화</button>
+        </div>
+      </div>
+      <div class="mt-3 w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+        <div id="timerProgressBar" class="h-full bg-blue-600 transition-all duration-300" style="width: 100%"></div>
+      </div>
+    </section>
+
+    <!-- 2. 우리 반 강사님이 선택한 링크 -->
+    <section id="activeLinkCard" class="rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white p-5 sm:p-6 shadow-md">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <span id="activePresenterBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-white/20 backdrop-blur">📡 강사님 대기 중</span>
+        <span id="activeMetaBadge" class="text-xs text-blue-100 font-medium"></span>
+      </div>
+      <h2 id="activeLinkTitle" class="text-xl sm:text-2xl font-bold leading-snug">강사님이 링크를 선택하면 여기에 바로 표시됩니다.</h2>
+      <p id="activeLinkNote" class="text-sm text-blue-100 mt-1 hidden"></p>
+      <div class="mt-4 flex flex-wrap items-center gap-2.5">
+        <a id="activeLinkBtn" href="#" target="_blank" rel="noopener noreferrer"
+           class="hidden inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-blue-700 font-bold text-sm sm:text-base shadow hover:bg-blue-50 transition">
+          <span id="activeLinkBtnText">링크 바로 열기</span><span>↗</span>
+        </a>
+        <span id="activeLinkNoUrl" class="hidden text-xs bg-white/15 px-3 py-1.5 rounded-lg">연결된 URL이 아직 없습니다.</span>
+      </div>
+    </section>
+
+    <!-- 3. 강사 전용 제어판 -->
+    <section id="instructorPanel" class="hidden rounded-2xl bg-white border-2 border-slate-800 shadow-sm p-4 sm:p-5 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-xs font-bold">강사 제어판</span>
+          <span id="instructorWelcome" class="text-sm font-bold text-slate-800"></span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="clearActiveLink()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">선택 해제</button>
+          <button onclick="logoutInstructor()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100">로그아웃</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- 즉석 링크 Push -->
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+          <h3 class="text-sm font-bold text-slate-800 mb-3">⚡ 목록에 없는 링크 즉석 Push <span class="font-normal text-xs text-slate-500">(우리 반에만)</span></h3>
+          <div class="space-y-2.5">
+            <input id="pushTitle" type="text" placeholder="제목 (예: 방금 언급한 참고 자료)" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <input id="pushUrl" type="url" placeholder="URL (예: https://...)" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <input id="pushNote" type="text" placeholder="간단 안내 메모 (선택)" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <button onclick="handlePushLink()" class="w-full py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold hover:bg-blue-700 transition shadow-sm">우리 반 참가자 화면에 즉시 Push 하기</button>
+          </div>
+        </div>
+
+        <!-- 손든 참가자 -->
+        <div class="rounded-xl bg-amber-50/60 border border-amber-200 p-4 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-amber-900 flex items-center gap-1.5">✋ 우리 반 손든 참가자 <span id="handCountBadge" class="px-2 py-0.5 rounded-full bg-amber-500 text-white text-xs">0</span></h3>
+            <button onclick="handleDismissHand('ALL')" class="text-xs font-semibold text-amber-800 hover:underline">전체 내리기</button>
+          </div>
+          <div id="handsListContainer" class="space-y-2 max-h-48 overflow-y-auto flex-1">
+            <p class="text-xs text-slate-500 py-6 text-center">현재 손을 든 참가자가 없습니다.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 필터 & 검색 -->
+    <section class="space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div id="sessionTabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+        <div class="relative sm:w-60 shrink-0">
+          <input id="searchInput" type="text" oninput="renderLinkList()" placeholder="내용, 쪽수, 비고 검색..." class="w-full pl-3 pr-8 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <span class="absolute right-3 top-2.5 text-slate-400 text-xs">🔍</span>
+        </div>
+      </div>
+      <div id="linkListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="col-span-full text-center py-12 text-slate-400 text-sm">링크 목록을 불러오는 중입니다...</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 반(강사) 선택 모달 -->
+  <div id="roomModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold text-slate-500">2026. 11. 28. · AI·융합교육 교사연구회 역량강화 워크숍</p>
+          <h3 class="mt-1 text-lg font-bold text-slate-900">🏫 참여하는 반을 선택해 주세요</h3>
+          <p class="mt-1 text-xs text-slate-500">선택한 강사님의 화면 안내·타이머·손들기만 받게 됩니다.</p>
+        </div>
+        <button id="roomModalClose" onclick="closeRoomModal()" class="hidden text-slate-400 hover:text-slate-600 text-xl leading-none">×</button>
+      </div>
+      <div id="roomChoiceGroup" class="grid grid-cols-2 gap-2"></div>
+    </div>
+  </div>
+
+  <!-- 강사 로그인 모달 -->
+  <div id="instructorModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-slate-900">👩‍🏫 강사 로그인</h3>
+        <button onclick="closeInstructorModal()" class="text-slate-400 hover:text-slate-600 text-xl">×</button>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1.5">강사 선택</label>
+        <div id="instructorRadioGroup" class="grid grid-cols-2 gap-2"></div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1.5">강사 PIN</label>
+        <input id="instructorPinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN 입력"
+               onkeydown="if(event.key==='Enter') submitInstructorLogin()"
+               class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+      <p id="instructorLoginError" class="text-xs text-rose-600 hidden"></p>
+      <button id="btnInstructorSubmit" onclick="submitInstructorLogin()" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold text-sm hover:bg-slate-800 transition">로그인</button>
+    </div>
+  </div>
+
+  <!-- 손들기 모달 -->
+  <div id="handModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-slate-900">✋ 손들기</h3>
+        <button onclick="closeHandModal()" class="text-slate-400 hover:text-slate-600 text-xl">×</button>
+      </div>
+      <p id="handRoomHint" class="text-xs text-slate-500"></p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">이름 또는 닉네임</label>
+          <input id="handNameInput" type="text" maxlength="20" placeholder="예: 홍길동" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">간단한 내용 (선택)</label>
+          <input id="handNoteInput" type="text" maxlength="60" placeholder="예: 권한 오류가 떠요 / 질문 있어요" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+      </div>
+      <button onclick="submitRaiseHand()" class="w-full py-2.5 rounded-xl bg-amber-500 text-white font-bold text-sm hover:bg-amber-600 transition">손들기 보내기</button>
+    </div>
+  </div>
+
+  <!-- 토스트 -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-300"></div>
+
+  <script>
+    // =========================================================================
+    // Firebase 프로젝트: ai-fusion-ws-1128 (싱가포르)
+    // =========================================================================
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDovvKzxR0l6doRQBiatodKiSEKy9hdnRI",
+      authDomain: "ai-fusion-ws-1128.firebaseapp.com",
+      databaseURL: "https://ai-fusion-ws-1128-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "ai-fusion-ws-1128",
+      appId: "1:123932429696:web:993d3585035fdb3ccd8565"
+    };
+
+    // 반 = 강사. key는 Firebase 경로에 쓰이므로 영문·숫자로 두세요.
+    const ROOMS = [
+      { key: 'r1', name: '이수진' },
+      { key: 'r2', name: '오보람' },
+      { key: 'r3', name: '김원유' },
+      { key: 'r4', name: '최민준' }
+    ];
+
+    // 강사 PIN은 원문 대신 해시값만 둡니다.
+    // PIN을 바꾸려면 시트의 [📡 워크숍 보드 → 강사 PIN 해시 만들기]로 새 해시를 만들어 아래 값을 교체하세요.
+    const PIN_SALT = 'aife-ws-20261128::';
+    const PIN_HASH = '05a14265156bb27a59ac0606c920e35f37a650daf5c520ea980309c20c091bf9';
+    const MAX_PIN_FAILS = 5;       // 연속 실패 허용 횟수
+    const PIN_LOCK_MS = 60 * 1000; // 잠금 시간
+
+    firebase.initializeApp(FIREBASE_CONFIG);
+    const db = firebase.database();
+
+    // ----- 전역 상태 -----
+    const DEFAULT_TIMER = { status: 'idle', durationSec: 300, remainingSec: 300, endTime: 0 };
+    let sheetLinks = [];
+    let pushedLinks = [];
+    let activeState = { presenter: '', activeType: 'none', activeId: '' };
+    let timerState = { ...DEFAULT_TIMER };
+    let handsMap = {};
+
+    let serverTimeOffset = 0;
+    let isConnected = false;
+    let currentTab = 'ALL';
+    let viewMode = 'follow';
+    let soundEnabled = true;
+    let audioCtx = null;
+    let lastActiveKey = '';
+    let isFirstActiveLoad = true;
+    let timerEndedNotifiedFor = 0;
+
+    let roomKey = '';
+    let roomListeners = [];   // [ref, eventType, callback]
+    let myPresenceRef = null;
+
+    const clientId = localStorage.getItem('ws_client_id') || ('u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36));
+    localStorage.setItem('ws_client_id', clientId);
+
+    let instructorName = sessionStorage.getItem('ws_inst_name') || '';
+    let selectedLoginInstructor = '';
+
+    function roomByKey(key) { return ROOMS.find(r => r.key === key) || null; }
+    function roomByName(name) { return ROOMS.find(r => r.name === name) || null; }
+    function roomPath(sub) { return 'workshop/rooms/' + roomKey + (sub ? '/' + sub : ''); }
+    function currentRoomName() { const r = roomByKey(roomKey); return r ? r.name : ''; }
+
+    // ===== 초기화 =====
+    window.addEventListener('load', () => {
+      renderRoomChoices();
+      renderInstructorRadio();
+      unlockAudioOnFirstGesture();
+      initGlobalListeners();
+
+      // 강사로 로그인돼 있으면 그 강사 반, 아니면 저장된 반
+      const instRoom = instructorName ? roomByName(instructorName) : null;
+      if (!instRoom) { instructorName = ''; sessionStorage.removeItem('ws_inst_name'); }
+      const savedRoom = roomByKey(localStorage.getItem('ws_room_key') || '');
+      if (instRoom) {
+        joinRoom(instRoom.key);
+      } else if (savedRoom) {
+        joinRoom(savedRoom.key);
+      } else {
+        instructorName = '';
+        openRoomModal(false);
+      }
+      updateInstructorUI();
+      setInterval(renderTimerTick, 500);
+    });
+
+    // 반과 상관없는 공통 구독
+    function initGlobalListeners() {
+      db.ref('.info/serverTimeOffset').on('value', snap => { serverTimeOffset = snap.val() || 0; });
+
+      db.ref('.info/connected').on('value', snap => {
+        isConnected = snap.val() === true;
+        const dot = document.getElementById('connDot');
+        const txt = document.getElementById('syncStatusText');
+        if (isConnected) {
+          dot.className = 'inline-block w-2 h-2 rounded-full bg-emerald-500';
+          txt.textContent = '실시간 연결됨';
+          registerPresence();
+        } else {
+          dot.className = 'inline-block w-2 h-2 rounded-full bg-rose-500';
+          txt.textContent = '재연결 중...';
+        }
+      });
+
+      // 시트 링크 목록은 모든 반이 공유
+      db.ref('workshop/links').on('value', snap => {
+        const val = snap.val();
+        sheetLinks = Array.isArray(val) ? val.filter(Boolean) : (val ? Object.values(val) : []);
+        renderSessionTabs();
+        renderActiveCard(false);
+        renderLinkList();
+      });
+    }
+
+    function registerPresence() {
+      if (!myPresenceRef || !isConnected) return;
+      myPresenceRef.onDisconnect().remove();
+      myPresenceRef.set(true);
+    }
+
+    // ===== 반 입장/이동 =====
+    function listen(path, cb) {
+      const ref = db.ref(path);
+      ref.on('value', cb);
+      roomListeners.push([ref, cb]);
+    }
+
+    function leaveRoom() {
+      roomListeners.forEach(([ref, cb]) => ref.off('value', cb));
+      roomListeners = [];
+      if (myPresenceRef) {
+        myPresenceRef.onDisconnect().cancel();
+        myPresenceRef.remove();
+        myPresenceRef = null;
+      }
+    }
+
+    function joinRoom(key) {
+      if (!roomByKey(key)) return;
+      if (key === roomKey && roomListeners.length) return;
+      leaveRoom();
+
+      roomKey = key;
+      localStorage.setItem('ws_room_key', key);
+
+      // 반별 상태 초기화
+      pushedLinks = [];
+      activeState = { presenter: '', activeType: 'none', activeId: '' };
+      timerState = { ...DEFAULT_TIMER };
+      handsMap = {};
+      lastActiveKey = '';
+      isFirstActiveLoad = true;
+      timerEndedNotifiedFor = 0;
+
+      document.getElementById('roomLabel').textContent = currentRoomName() + ' 강사님 반';
+      document.getElementById('onlineCount').textContent = '0';
+
+      myPresenceRef = db.ref(roomPath('presence/' + clientId));
+      registerPresence();
+
+      listen(roomPath('presence'), snap => {
+        document.getElementById('onlineCount').textContent = snap.numChildren();
+      });
+      listen(roomPath('state'), snap => {
+        activeState = snap.val() || { presenter: '', activeType: 'none', activeId: '' };
+        renderActiveCard(isFirstActiveLoad);
+        isFirstActiveLoad = false;
+        renderLinkList();
+      });
+      listen(roomPath('pushedLinks'), snap => {
+        const val = snap.val() || {};
+        pushedLinks = Object.values(val).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderSessionTabs();
+        renderActiveCard(false);
+        renderLinkList();
+      });
+      listen(roomPath('timer'), snap => {
+        timerState = snap.val() || { ...DEFAULT_TIMER };
+        renderTimerTick();
+      });
+      listen(roomPath('hands'), snap => {
+        handsMap = snap.val() || {};
+        renderHandsUI();
+      });
+
+      renderActiveCard(true);
+      renderLinkList();
+      renderHandsUI();
+      renderTimerTick();
+    }
+
+    function renderRoomChoices() {
+      document.getElementById('roomChoiceGroup').innerHTML = ROOMS.map(r => `
+        <button type="button" onclick="chooseRoom('${escapeHtml(escapeJs(r.key))}')"
+          class="room-choice py-3 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 hover:border-blue-500 hover:bg-blue-50 transition"
+          data-key="${escapeHtml(r.key)}">
+          ${escapeHtml(r.name)}<span class="block text-[11px] font-medium text-slate-400 mt-0.5">강사님 반</span>
+        </button>
+      `).join('');
+    }
+
+    function openRoomModal(closable) {
+      if (instructorName) {
+        showToast('강사 로그인 중에는 반을 바꿀 수 없습니다. 로그아웃 후 바꿔 주세요.');
+        return;
+      }
+      document.getElementById('roomModalClose').classList.toggle('hidden', !closable || !roomKey);
+      document.querySelectorAll('.room-choice').forEach(btn => {
+        const on = btn.dataset.key === roomKey;
+        btn.classList.toggle('border-blue-600', on);
+        btn.classList.toggle('bg-blue-50', on);
+        btn.classList.toggle('text-blue-700', on);
+      });
+      document.getElementById('roomModal').classList.remove('hidden');
+    }
+
+    function closeRoomModal() {
+      if (!roomKey) return;
+      document.getElementById('roomModal').classList.add('hidden');
+    }
+
+    function chooseRoom(key) {
+      const changed = key !== roomKey;
+      joinRoom(key);
+      document.getElementById('roomModal').classList.add('hidden');
+      if (changed) showToast(`🏫 ${currentRoomName()} 강사님 반으로 입장했습니다.`);
+    }
+
+    // ===== UI 렌더링 =====
+    function getActiveLinkObj() {
+      if (!activeState || activeState.activeType === 'none') return null;
+      if (activeState.activeType === 'sheet') {
+        return sheetLinks.find(l => l.id === activeState.activeId) || null;
+      }
+      if (activeState.activeType === 'push') {
+        const p = pushedLinks.find(item => item.id === activeState.activeId);
+        if (!p) return null;
+        return { id: p.id, session: '⚡ 즉석 Push', page: '', title: p.title, linkLabel: '즉석 공유 링크 열기', url: p.url, note: p.note, isPush: true };
+      }
+      return null;
+    }
+
+    function renderActiveCard(isInitial) {
+      const card = document.getElementById('activeLinkCard');
+      const badge = document.getElementById('activePresenterBadge');
+      const meta = document.getElementById('activeMetaBadge');
+      const titleEl = document.getElementById('activeLinkTitle');
+      const noteEl = document.getElementById('activeLinkNote');
+      const btn = document.getElementById('activeLinkBtn');
+      const btnText = document.getElementById('activeLinkBtnText');
+      const noUrl = document.getElementById('activeLinkNoUrl');
+
+      const activeObj = getActiveLinkObj();
+      const activeKey = activeState.activeType + ':' + activeState.activeId;
+      const roomName = currentRoomName();
+
+      if (!activeObj) {
+        badge.textContent = roomName ? `📡 ${roomName} 강사님 대기 중` : '📡 반을 선택해 주세요';
+        meta.textContent = '';
+        titleEl.textContent = '강사님이 링크를 선택하면 여기에 바로 표시됩니다.';
+        noteEl.classList.add('hidden');
+        btn.classList.add('hidden');
+        noUrl.classList.add('hidden');
+        lastActiveKey = activeKey;
+        return;
+      }
+
+      const presenter = activeState.presenter || roomName || '강사';
+      badge.textContent = (activeObj.isPush ? '⚡ 즉석 Push · ' : '📡 진행 중 · ') + presenter + ' 강사님';
+      meta.textContent = activeObj.session + (activeObj.page ? ` · 교안 ${activeObj.page}쪽` : '');
+      titleEl.textContent = activeObj.title;
+
+      if (activeObj.note) {
+        noteEl.textContent = '💡 ' + activeObj.note;
+        noteEl.classList.remove('hidden');
+      } else {
+        noteEl.classList.add('hidden');
+      }
+
+      if (activeObj.url) {
+        btn.href = activeObj.url;
+        btnText.textContent = activeObj.linkLabel || '링크 바로 열기';
+        btn.classList.remove('hidden');
+        noUrl.classList.add('hidden');
+      } else {
+        btn.classList.add('hidden');
+        noUrl.classList.remove('hidden');
+      }
+
+      if (!isInitial && activeKey !== lastActiveKey) {
+        card.classList.remove('sync-flash');
+        void card.offsetWidth;
+        card.classList.add('sync-flash');
+        if (viewMode === 'follow') {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          showToast(`📢 ${presenter} 강사님이 새 링크를 선택했습니다!`);
+        } else {
+          showToast(`🔔 강사님 이동: ${activeObj.title}`);
+        }
+      }
+      lastActiveKey = activeKey;
+    }
+
+    function renderSessionTabs() {
+      const tabsEl = document.getElementById('sessionTabs');
+      const sessions = ['ALL', 'PUSH', ...new Set(sheetLinks.map(l => l.session))];
+      tabsEl.innerHTML = sessions.map(s => {
+        const label = s === 'ALL' ? '전체' : (s === 'PUSH' ? `⚡ 즉석 Push${pushedLinks.length ? ' ' + pushedLinks.length : ''}` : s);
+        const active = currentTab === s;
+        return `
+          <button onclick="selectTab('${escapeHtml(escapeJs(s))}')"
+            class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition ${
+              active ? 'bg-slate-900 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+            }">${escapeHtml(label)}</button>`;
+      }).join('');
+    }
+
+    function selectTab(tab) {
+      currentTab = tab;
+      renderSessionTabs();
+      renderLinkList();
+    }
+
+    function renderLinkList() {
+      const container = document.getElementById('linkListContainer');
+      const keyword = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const isInst = Boolean(instructorName);
+
+      let items = [];
+      if (currentTab === 'ALL' || currentTab === 'PUSH') {
+        items = items.concat(pushedLinks.map(p => ({
+          id: p.id, session: '⚡ 즉석 Push', page: '', title: p.title, linkLabel: '즉석 링크 열기', url: p.url,
+          note: p.note ? `${p.note} (${p.presenter} 강사)` : `${p.presenter} 강사 공유`, isPush: true
+        })));
+      }
+      if (currentTab !== 'PUSH') {
+        const filteredSheet = currentTab === 'ALL' ? sheetLinks : sheetLinks.filter(l => l.session === currentTab);
+        items = items.concat(filteredSheet);
+      }
+
+      if (keyword) {
+        items = items.filter(it =>
+          (it.title || '').toLowerCase().includes(keyword) ||
+          (it.session || '').toLowerCase().includes(keyword) ||
+          (it.note || '').toLowerCase().includes(keyword) ||
+          String(it.page || '').toLowerCase().includes(keyword)
+        );
+      }
+
+      if (items.length === 0) {
+        container.innerHTML = `<div class="col-span-full text-center py-10 text-slate-400 text-sm bg-white rounded-2xl border border-slate-200">표시할 링크가 없습니다.</div>`;
+        return;
+      }
+
+      container.innerHTML = items.map(item => {
+        const isCurrent = (item.isPush && activeState.activeType === 'push' && activeState.activeId === item.id) ||
+                          (!item.isPush && activeState.activeType === 'sheet' && activeState.activeId === item.id);
+        const boxClass = isCurrent
+          ? 'border-2 border-blue-600 bg-blue-50/40 shadow-md'
+          : (item.isPush ? 'border border-indigo-200 bg-indigo-50/30' : 'border border-slate-200 bg-white');
+        const idJs = escapeHtml(escapeJs(item.id));
+
+        return `
+          <div class="rounded-2xl p-4 flex flex-col justify-between gap-3 transition hover:shadow-sm ${boxClass}">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${item.isPush ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'}">${escapeHtml(item.session)}</span>
+                <div class="flex items-center gap-1.5">
+                  ${item.page ? `<span class="text-[11px] font-semibold text-slate-400">p.${escapeHtml(item.page)}</span>` : ''}
+                  ${isCurrent ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-600 text-white">진행 중</span>` : ''}
+                </div>
+              </div>
+              <h3 class="text-base font-bold text-slate-900 leading-snug">${escapeHtml(item.title)}</h3>
+              ${item.note ? `<p class="text-xs text-slate-500 mt-1">${escapeHtml(item.note)}</p>` : ''}
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              ${item.url
+                ? `<a href="${escapeHtml(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer"
+                      class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 transition">${escapeHtml(item.linkLabel)} ↗</a>`
+                : `<span class="text-xs text-slate-400 font-medium">링크 준비 중</span>`}
+              ${isInst ? `
+                <div class="flex items-center gap-1">
+                  <button onclick="${item.isPush ? `handleSelectPush('${idJs}')` : `handleSelectSheet('${idJs}')`}"
+                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${isCurrent ? 'bg-blue-600 text-white' : 'bg-slate-800 text-white hover:bg-slate-700'}">
+                    ${isCurrent ? '✅ 선택됨' : '📢 우리 반 동기화'}
+                  </button>
+                  ${item.isPush ? `<button onclick="handleDeletePush('${idJs}')" class="px-2 py-1.5 rounded-lg text-xs font-bold bg-rose-100 text-rose-700 hover:bg-rose-200">삭제</button>` : ''}
+                </div>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // ===== 모드 전환 =====
+    function setViewMode(mode) {
+      viewMode = mode;
+      const followBtn = document.getElementById('modeFollowBtn');
+      const freeBtn = document.getElementById('modeFreeBtn');
+      const hint = document.getElementById('modeHint');
+      if (mode === 'follow') {
+        followBtn.className = 'px-3 py-1 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-blue-700 shadow-sm';
+        freeBtn.className = 'px-3 py-1 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900';
+        hint.textContent = '우리 반 강사님이 선택한 링크가 상단에 실시간으로 강조됩니다.';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        freeBtn.className = 'px-3 py-1 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-emerald-700 shadow-sm';
+        followBtn.className = 'px-3 py-1 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900';
+        hint.textContent = '자율탐색 중입니다. 강사님이 링크를 바꿔도 화면이 이동하지 않습니다.';
+      }
+    }
+
+    // ===== 타이머 (반별) =====
+    function getServerNow() { return Date.now() + serverTimeOffset; }
+
+    function renderTimerTick() {
+      const t = timerState;
+      const isInst = Boolean(instructorName);
+      const section = document.getElementById('timerSection');
+      const display = document.getElementById('timerDisplay');
+      const bar = document.getElementById('timerProgressBar');
+      const label = document.getElementById('timerLabel');
+      const pauseBtn = document.getElementById('btnTimerPauseResume');
+
+      if (!isInst && t.status === 'idle') { section.classList.add('hidden'); return; }
+      section.classList.remove('hidden');
+
+      let remSec = t.remainingSec || 0;
+      if (t.status === 'running') remSec = Math.max(0, Math.ceil((t.endTime - getServerNow()) / 1000));
+
+      display.textContent = `${String(Math.floor(remSec / 60)).padStart(2, '0')}:${String(remSec % 60).padStart(2, '0')}`;
+      const pct = t.durationSec > 0 ? Math.min(100, Math.max(0, (remSec / t.durationSec) * 100)) : 0;
+      bar.style.width = pct + '%';
+
+      const base = 'text-3xl sm:text-4xl font-extrabold tabular-nums tracking-tight ';
+      if (t.status === 'running' && remSec === 0) {
+        label.textContent = '⏰ 시간이 종료되었습니다!';
+        display.className = base + 'text-rose-600';
+        bar.className = 'h-full bg-rose-500 transition-all duration-300';
+        if (timerEndedNotifiedFor !== t.endTime) {
+          timerEndedNotifiedFor = t.endTime;
+          // 이미 끝난 타이머에 늦게 들어온 경우엔 소리 생략
+          if (getServerNow() - t.endTime < 5000) {
+            playTimerEndSound(false);
+            showToast('⏰ 타이머가 종료되었습니다!');
+          }
+        }
+      } else if (t.status === 'paused') {
+        label.textContent = '⏸️ 타이머 일시정지';
+        display.className = base + 'text-amber-600';
+        bar.className = 'h-full bg-amber-500 transition-all duration-300';
+      } else if (t.status === 'running') {
+        label.textContent = '⏱️ 실습 진행 중';
+        display.className = base + 'text-slate-900';
+        bar.className = 'h-full bg-blue-600 transition-all duration-300';
+      } else {
+        label.textContent = '⏱️ 타이머 대기 중';
+        display.className = base + 'text-slate-400';
+        bar.className = 'h-full bg-slate-300 transition-all duration-300';
+      }
+      if (pauseBtn) pauseBtn.textContent = t.status === 'paused' ? '재개' : '일시정지';
+    }
+
+    function timerRef() { return db.ref(roomPath('timer')); }
+
+    function startPresetTimer(sec) {
+      if (!instructorName) return;
+      timerRef().set({ status: 'running', durationSec: sec, remainingSec: sec, endTime: getServerNow() + sec * 1000 });
+    }
+    function startCustomTimer() {
+      const min = parseInt(document.getElementById('customTimerMin').value, 10);
+      if (!min || min < 1) return;
+      startPresetTimer(min * 60);
+    }
+    function toggleTimerPause() {
+      if (!instructorName) return;
+      const now = getServerNow();
+      if (timerState.status === 'running') {
+        const rem = Math.max(0, Math.ceil((timerState.endTime - now) / 1000));
+        timerRef().update({ status: 'paused', remainingSec: rem, endTime: 0 });
+      } else if (timerState.status === 'paused' && timerState.remainingSec > 0) {
+        timerRef().update({ status: 'running', endTime: now + timerState.remainingSec * 1000 });
+      }
+    }
+    function adjustTimer(deltaSec) {
+      if (!instructorName) return;
+      const now = getServerNow();
+      if (timerState.status === 'running') {
+        const curRem = Math.max(0, Math.ceil((timerState.endTime - now) / 1000));
+        const nextRem = Math.max(0, curRem + deltaSec);
+        timerRef().update({ durationSec: Math.max(timerState.durationSec || 60, nextRem), remainingSec: nextRem, endTime: now + nextRem * 1000 });
+      } else {
+        const nextRem = Math.max(0, (timerState.remainingSec || 0) + deltaSec);
+        timerRef().update({ remainingSec: nextRem, durationSec: Math.max(nextRem, 60) });
+      }
+    }
+    function resetTimer() {
+      if (!instructorName) return;
+      const d = timerState.durationSec || 300;
+      timerRef().set({ status: 'idle', durationSec: d, remainingSec: d, endTime: 0 });
+    }
+
+    // ===== 알림음 =====
+    function unlockAudioOnFirstGesture() {
+      const unlock = () => {
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+        } catch (e) {}
+        document.removeEventListener('click', unlock);
+        document.removeEventListener('touchstart', unlock);
+      };
+      document.addEventListener('click', unlock);
+      document.addEventListener('touchstart', unlock);
+    }
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('btnSoundToggle').textContent = soundEnabled ? '🔊 알림음 ON' : '🔇 음소거';
+      if (soundEnabled) playTimerEndSound(true);
+    }
+    function playTimerEndSound(isTest) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const notes = isTest ? [523.25, 659.25] : [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+        const now = audioCtx.currentTime;
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const t0 = now + idx * 0.18;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t0);
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.exponentialRampToValueAtTime(0.25, t0 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.35);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(t0); osc.stop(t0 + 0.38);
+        });
+      } catch (e) {}
+    }
+
+    // ===== 강사 로그인 =====
+    function renderInstructorRadio() {
+      document.getElementById('instructorRadioGroup').innerHTML = ROOMS.map(r => `
+        <button type="button" onclick="selectLoginName('${escapeHtml(escapeJs(r.name))}')" data-name="${escapeHtml(r.name)}"
+          class="inst-choice py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 hover:bg-slate-50 transition">${escapeHtml(r.name)}</button>
+      `).join('');
+    }
+
+    function selectLoginName(name) {
+      selectedLoginInstructor = name;
+      document.querySelectorAll('.inst-choice').forEach(btn => {
+        btn.className = btn.dataset.name === name
+          ? 'inst-choice py-2.5 rounded-xl border-2 border-blue-600 bg-blue-50 text-sm font-bold text-blue-700 transition'
+          : 'inst-choice py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 hover:bg-slate-50 transition';
+      });
+    }
+
+    function openInstructorModal() {
+      if (instructorName) {
+        document.getElementById('instructorPanel').scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+      document.getElementById('instructorLoginError').classList.add('hidden');
+      document.getElementById('instructorPinInput').value = '';
+      // 지금 들어와 있는 반의 강사를 미리 선택
+      if (roomKey) selectLoginName(currentRoomName());
+      document.getElementById('instructorModal').classList.remove('hidden');
+    }
+    function closeInstructorModal() {
+      document.getElementById('instructorModal').classList.add('hidden');
+      document.getElementById('instructorPinInput').value = '';
+    }
+
+    async function sha256Hex(text) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function loginError(msg) {
+      const errEl = document.getElementById('instructorLoginError');
+      errEl.textContent = msg;
+      errEl.classList.remove('hidden');
+    }
+
+    async function submitInstructorLogin() {
+      const input = document.getElementById('instructorPinInput');
+      const pin = input.value.trim();
+
+      const lockUntil = Number(localStorage.getItem('ws_pin_lock') || 0);
+      if (Date.now() < lockUntil) {
+        loginError(`잠시 후 다시 시도해 주세요. (${Math.ceil((lockUntil - Date.now()) / 1000)}초)`);
+        return;
+      }
+      if (!selectedLoginInstructor) { loginError('강사 이름을 먼저 선택해 주세요.'); return; }
+      if (!pin) { loginError('PIN을 입력해 주세요.'); return; }
+      if (!window.crypto || !crypto.subtle) { loginError('https 주소에서 열어야 로그인할 수 있습니다.'); return; }
+
+      const hash = await sha256Hex(PIN_SALT + pin);
+      input.value = '';
+      if (hash !== PIN_HASH) {
+        const fails = Number(sessionStorage.getItem('ws_pin_fails') || 0) + 1;
+        if (fails >= MAX_PIN_FAILS) {
+          sessionStorage.setItem('ws_pin_fails', '0');
+          localStorage.setItem('ws_pin_lock', String(Date.now() + PIN_LOCK_MS));
+          loginError(`PIN이 ${MAX_PIN_FAILS}회 틀려 1분간 잠겼습니다.`);
+        } else {
+          sessionStorage.setItem('ws_pin_fails', String(fails));
+          loginError(`PIN이 일치하지 않습니다. (${fails}/${MAX_PIN_FAILS})`);
+        }
+        return;
+      }
+
+      sessionStorage.removeItem('ws_pin_fails');
+      instructorName = selectedLoginInstructor;
+      sessionStorage.setItem('ws_inst_name', instructorName);
+      const r = roomByName(instructorName);
+      if (r) joinRoom(r.key);
+      document.getElementById('roomModal').classList.add('hidden');
+      closeInstructorModal();
+      updateInstructorUI();
+      renderLinkList();
+      renderTimerTick();
+      showToast(`👩‍🏫 ${instructorName} 강사님 반 제어를 시작합니다.`);
+    }
+
+    function logoutInstructor() {
+      instructorName = '';
+      sessionStorage.removeItem('ws_inst_name');
+      updateInstructorUI();
+      renderLinkList();
+      renderTimerTick();
+      showToast('강사 로그아웃 되었습니다.');
+    }
+
+    function updateInstructorUI() {
+      const isInst = Boolean(instructorName);
+      document.getElementById('instructorPanel').classList.toggle('hidden', !isInst);
+      document.getElementById('instructorTimerControls').classList.toggle('hidden', !isInst);
+      document.getElementById('btnChangeRoom').classList.toggle('hidden', isInst);
+      const authBtn = document.getElementById('btnInstructorAuth');
+      if (isInst) {
+        authBtn.textContent = `👩‍🏫 ${instructorName} 강사`;
+        authBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition';
+        document.getElementById('instructorWelcome').textContent = `${instructorName} 강사님 반 제어 중`;
+      } else {
+        authBtn.textContent = '👩‍🏫 강사 로그인';
+        authBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-800 text-white hover:bg-slate-700 transition';
+      }
+    }
+
+    // ===== 강사 제어 (자기 반에만 기록) =====
+    function setActive(type, id) {
+      if (!instructorName || !roomKey) return;
+      db.ref(roomPath('state')).set({ presenter: instructorName, activeType: id ? type : 'none', activeId: id || '', updatedAt: getServerNow() });
+    }
+    function handleSelectSheet(rowId) {
+      setActive('sheet', rowId);
+      showToast('우리 반 참가자 화면에 동기화되었습니다.');
+    }
+    function clearActiveLink() {
+      setActive('none', '');
+      showToast('선택을 해제했습니다.');
+    }
+    function handlePushLink() {
+      if (!instructorName || !roomKey) return;
+      const title = document.getElementById('pushTitle').value.trim() || '강사 즉석 공유 링크';
+      let url = document.getElementById('pushUrl').value.trim();
+      const note = document.getElementById('pushNote').value.trim();
+      if (!url) { showToast('Push할 URL을 입력해 주세요.'); return; }
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+
+      const pushId = 'push_' + Date.now();
+      const now = getServerNow();
+      const updates = {};
+      updates[roomPath('pushedLinks/' + pushId)] = { id: pushId, title, url, note, presenter: instructorName, createdAt: now };
+      updates[roomPath('state')] = { presenter: instructorName, activeType: 'push', activeId: pushId, updatedAt: now };
+      db.ref().update(updates);
+
+      ['pushTitle', 'pushUrl', 'pushNote'].forEach(id => { document.getElementById(id).value = ''; });
+      showToast('⚡ 우리 반 참가자에게 즉석 링크를 Push했습니다!');
+    }
+    function handleSelectPush(pushId) {
+      setActive('push', pushId);
+      showToast('Push 링크를 다시 동기화했습니다.');
+    }
+    function handleDeletePush(pushId) {
+      if (!instructorName) return;
+      db.ref(roomPath('pushedLinks/' + pushId)).remove();
+      if (activeState.activeType === 'push' && activeState.activeId === pushId) setActive('none', '');
+      showToast('Push 링크를 삭제했습니다.');
+    }
+
+    // ===== 손들기 (반별) =====
+    function isMyHandRaised() { return Boolean(handsMap[clientId]); }
+
+    function handleHandButtonClick() {
+      if (!roomKey) { openRoomModal(false); return; }
+      if (isMyHandRaised()) {
+        db.ref(roomPath('hands/' + clientId)).remove();
+        showToast('손을 내렸습니다.');
+        return;
+      }
+      document.getElementById('handRoomHint').textContent = `${currentRoomName()} 강사님께 표시됩니다.`;
+      document.getElementById('handNameInput').value = localStorage.getItem('ws_user_name') || '';
+      document.getElementById('handNoteInput').value = '';
+      document.getElementById('handModal').classList.remove('hidden');
+    }
+    function closeHandModal() { document.getElementById('handModal').classList.add('hidden'); }
+
+    function submitRaiseHand() {
+      const name = document.getElementById('handNameInput').value.trim() || '참가자';
+      const note = document.getElementById('handNoteInput').value.trim();
+      localStorage.setItem('ws_user_name', name);
+      closeHandModal();
+      db.ref(roomPath('hands/' + clientId)).set({ clientId, name, note, raisedAt: getServerNow() });
+      showToast(`✋ 손을 들었습니다! ${currentRoomName()} 강사님께 표시됩니다.`);
+    }
+
+    function handleDismissHand(targetId) {
+      if (!instructorName) return;
+      if (targetId === 'ALL') db.ref(roomPath('hands')).remove();
+      else db.ref(roomPath('hands/' + targetId)).remove();
+    }
+
+    function renderHandsUI() {
+      const hands = Object.values(handsMap).sort((a, b) => (a.raisedAt || 0) - (b.raisedAt || 0));
+      const btn = document.getElementById('btnRaiseHand');
+      if (isMyHandRaised()) {
+        btn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-amber-500 text-white hover:bg-amber-600 transition flex items-center gap-1 shadow-sm';
+        btn.innerHTML = '✋ <span>손 내리기</span>';
+      } else {
+        btn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-amber-100 text-amber-800 hover:bg-amber-200 border border-amber-300 transition flex items-center gap-1';
+        btn.innerHTML = '✋ <span>손들기</span>';
+      }
+
+      document.getElementById('handCountBadge').textContent = hands.length;
+      const listEl = document.getElementById('handsListContainer');
+      if (hands.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-500 py-6 text-center">현재 손을 든 참가자가 없습니다.</p>`;
+        return;
+      }
+      listEl.innerHTML = hands.map(h => {
+        const elapsedMin = Math.max(0, Math.floor((getServerNow() - h.raisedAt) / 60000));
+        return `
+          <div class="flex items-center justify-between gap-2 bg-white rounded-xl px-3 py-2 border border-amber-200">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(h.name)} <span class="font-normal text-slate-400">· ${elapsedMin === 0 ? '방금 전' : elapsedMin + '분 전'}</span></div>
+              ${h.note ? `<div class="text-xs text-slate-600 truncate">${escapeHtml(h.note)}</div>` : ''}
+            </div>
+            <button onclick="handleDismissHand('${escapeHtml(escapeJs(h.clientId))}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-slate-800 text-white text-xs font-semibold hover:bg-slate-700">확인</button>
+          </div>`;
+      }).join('');
+    }
+
+    // ===== 유틸리티 =====
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2800);
+    }
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+    function escapeJs(str) { return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
+    function safeUrl(url) { return /^https?:\/\//i.test(url) ? url : '#'; }
+  </script>
+</body>
+</html>
