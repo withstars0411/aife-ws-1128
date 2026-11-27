@@ -118,6 +118,28 @@
         </div>
       </section>
 
+      <!-- 참가자용 내 실습 계정 -->
+      <section id="accountCard" class="hidden rounded-3xl bg-white border border-slate-200 p-5">
+        <div class="flex items-center justify-between gap-3 mb-3">
+          <h3 class="font-bold text-slate-900">🔑 <span id="accountOwner">내</span> 실습 계정</h3>
+          <button onclick="openRoomModal(true)" class="text-xs font-semibold text-slate-400 hover:text-indigo-600">내가 아니에요</button>
+        </div>
+        <div class="space-y-2">
+          <div class="flex items-center gap-2 rounded-2xl bg-slate-50 px-4 py-3">
+            <span class="shrink-0 w-14 text-xs font-semibold text-slate-400">아이디</span>
+            <span id="accountId" class="min-w-0 flex-1 font-semibold text-slate-900 break-all select-all"></span>
+            <button onclick="copyText('accountId', '아이디')" class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100">복사</button>
+          </div>
+          <div class="flex items-center gap-2 rounded-2xl bg-slate-50 px-4 py-3">
+            <span class="shrink-0 w-14 text-xs font-semibold text-slate-400">비밀번호</span>
+            <span id="accountPw" class="min-w-0 flex-1 font-semibold text-slate-900 tracking-wider break-all">••••••••</span>
+            <button id="btnPwToggle" onclick="togglePw()" class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100">보기</button>
+            <button onclick="copyText('pw', '비밀번호')" class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100">복사</button>
+          </div>
+        </div>
+        <p class="mt-2 text-xs text-slate-400">연수 중에는 이 계정으로 로그인해 실습해요.</p>
+      </section>
+
       <!-- 참가자용 손들기 카드 -->
       <section id="participantHandCard" class="rounded-3xl bg-white border border-slate-200 p-5 flex items-center justify-between gap-4">
         <div class="min-w-0">
@@ -201,6 +223,7 @@
         <summary class="cursor-pointer list-none text-xs font-semibold text-slate-400 hover:text-slate-600 text-center">명단에 없나요? 직접 반 고르기 ▾</summary>
         <div id="roomChoiceGroup" class="mt-3 grid grid-cols-2 gap-2"></div>
       </details>
+      <button onclick="$('roomModal').classList.add('hidden'); openInstructorModal();" class="block w-full text-center text-xs text-slate-300 hover:text-slate-500">강사이신가요? 강사 로그인</button>
     </div>
   </div>
 
@@ -329,10 +352,11 @@
 
       const instRoom = instructorName ? roomByName(instructorName) : null;
       if (!instRoom) { instructorName = ''; sessionStorage.removeItem('ws_inst_name'); }
-      const savedRoom = roomByKey(localStorage.getItem('ws_room_key') || '');
+      const me = loadMe();
       if (instRoom) joinRoom(instRoom.key);
-      else if (savedRoom) joinRoom(savedRoom.key);
+      else if (me && roomByKey(me.room)) joinRoom(me.room);
       else openRoomModal(false);
+      renderAccountCard();
 
       updateInstructorUI();
       setInterval(() => { renderTimerTick(); if (isInst() && Object.keys(handsMap).length) renderHandsUI(); }, 1000);
@@ -449,11 +473,41 @@
       setTimeout(() => $('entryNameInput').focus(), 50);
     }
     function closeRoomModal() { if (roomKey) $('roomModal').classList.add('hidden'); }
-    function chooseRoom(key) {
+    function chooseRoom(key, meInfo) {
+      if (!isInst()) {
+        const name = meInfo ? meInfo.name : normalizeName($('entryNameInput').value);
+        saveMe(Object.assign({ name, room: key }, meInfo || {}));
+      }
       const changed = key !== roomKey;
       joinRoom(key);
       $('roomModal').classList.add('hidden');
       if (changed) showToast(`🏫 ${roomTitle(key)}으로 입장했어요.`);
+      renderAccountCard();
+    }
+
+    // ===== 내 정보·계정 =====
+    function loadMe() { try { return JSON.parse(localStorage.getItem('ws_me') || 'null'); } catch (e) { return null; } }
+    function saveMe(me) {
+      try { localStorage.setItem('ws_me', JSON.stringify(me)); } catch (e) {}
+      if (me && me.name) localStorage.setItem('ws_user_name', me.name);
+    }
+    let pwVisible = false;
+    function renderAccountCard() {
+      const me = loadMe();
+      const show = !isInst() && me && me.id;
+      $('accountCard').classList.toggle('hidden', !show);
+      if (!show) return;
+      $('accountOwner').textContent = me.name ? `${me.name} 선생님` : '내';
+      $('accountId').textContent = me.id;
+      $('accountPw').textContent = pwVisible ? (me.pw || '') : '••••••••';
+      $('btnPwToggle').textContent = pwVisible ? '숨기기' : '보기';
+    }
+    function togglePw() { pwVisible = !pwVisible; renderAccountCard(); }
+    async function copyText(what, label) {
+      const me = loadMe() || {};
+      const text = what === 'pw' ? (me.pw || '') : (me.id || '');
+      try { await navigator.clipboard.writeText(text); showToast(`📋 ${label}를 복사했어요.`); }
+      catch (e) { showToast('복사가 안 돼요. 길게 눌러 직접 복사해 주세요.'); }
     }
 
     function roomTitle(key) {
@@ -479,12 +533,14 @@
           db.ref('roster/' + h).once('value'),
           new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 6000))
         ]);
-        const key = snap.val();
+        const val = snap.val();
+        const key = val && typeof val === 'object' ? val.room : val;
         if (key && roomByKey(key)) {
-          localStorage.setItem('ws_user_name', name);
+          const info = { name, room: key, id: (val && val.id) || '', pw: (val && val.pw) || '' };
           if (viewMode !== 'follow') toggleViewMode();
           nameMsg(`${name} 선생님, ${roomTitle(key)}이에요!`, true);
-          setTimeout(() => chooseRoom(key), 600);
+          pwVisible = false;
+          setTimeout(() => chooseRoom(key, info), 600);
         } else {
           nameMsg('명단에서 이름을 찾지 못했어요. 띄어쓰기·오타를 확인하거나 아래에서 반을 직접 골라 주세요.', false);
           $('manualRoomBox').open = true;
@@ -902,6 +958,7 @@
       const inst = isInst();
       ['instructorNav', 'handsPanel', 'pushPanel', 'instructorFooter', 'timerMainControls', 'timerPresetControls'].forEach(id => $(id).classList.toggle('hidden', !inst));
       $('participantHandCard').classList.toggle('hidden', inst);
+      renderAccountCard();
       $('roomChipHint').classList.toggle('hidden', inst);
       const authBtn = $('btnInstructorAuth');
       if (inst) {
